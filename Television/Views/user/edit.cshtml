@@ -1,0 +1,129 @@
+﻿@{
+    // Get form values
+    Domain domain = ViewBag.CurrentDomain;
+    Administrator user = ViewBag.User;
+    KeyStringList tt = ViewBag.TranslatedTexts;
+    string error_message = ViewBag.ErrorMessage != null ? ViewBag.ErrorMessage : string.Empty;
+
+    // Get translated texts
+    string register_tt = tt.Get("register");
+    string edit_tt = tt.Get("edit");
+    string image_tt = tt.Get("image");
+    string upload_main_image_tt = tt.Get("upload_main_image");
+    string user_details_tt = tt.Get("user_details");
+    string user_name_tt = tt.Get("user_name");
+    string password_tt = tt.Get("password");
+    string email_tt = tt.Get("email");
+    string public_name_tt = tt.Get("public_name");
+    string public_description_tt = tt.Get("public_description");
+    string markdown_supported_tt = tt.Get("markdown_supported");
+    string save_tt = tt.Get("save");
+
+    // Set the title for the page
+    if (user.id == 0)
+    {
+        ViewBag.Title = register_tt;
+    }
+    else
+    {
+        ViewBag.Title = edit_tt + " " + user_details_tt.ToLower();
+    }
+
+    // Set meta data
+    ViewBag.MetaTitle = ViewBag.Title;
+    ViewBag.MetaDescription = ViewBag.Title;
+    ViewBag.MetaKeywords = ViewBag.Title;
+    ViewBag.MetaCanonical = domain.web_address + "/user/edit";
+    ViewBag.MetaRobots = "noindex, follow";
+
+    // Set the layout for the page
+    Layout = "/Views/shared_front/_standard_layout.cshtml";
+}
+
+@*Title*@
+<h1>@ViewBag.Title</h1>
+
+@*Menu*@
+@if(user.id != 0)
+{
+    @Html.Partial("/Views/user/_user_menu.cshtml")
+}
+
+@*Edit form*@
+@using (Html.BeginForm("edit", "user", FormMethod.Post, new { enctype = "multipart/form-data" }))
+{
+    @*Error box*@
+    <div class="annytab-form-errorbox" style="@(error_message != "" ? "display:block;" : "display:none;")">@Html.Raw(error_message)</div>
+
+    @*General information*@
+    <div class="annytab-basic-container">
+        <input name="txtId" type="hidden" tabindex="-1" value="@user.id" />
+        <div style="float:left;margin-right:8px;">
+            <span class="annytab-form-label">@user_name_tt</span><br />
+            <input id="txtUserName" name="txtUserName" type="text" class="annytab-form-textbox" value="@user.admin_user_name" />
+        </div>
+        <div style="float:left;margin-right:8px;">
+            <span class="annytab-form-label">@password_tt</span><br />
+            <input name="txtPassword" type="password" class="annytab-form-textbox" value="" /><br />
+        </div>
+        <div style="float:left;margin-right:8px;">
+            <span class="annytab-form-label">@email_tt</span><br />
+            <input name="txtEmail" type="text" class="annytab-form-textbox" value="@user.email" /><br />
+        </div>
+        <div style="float:left;margin-right:8px;">
+            <span class="annytab-form-label">@public_name_tt</span><br />
+            <input name="txtPublicName" type="text" class="annytab-form-textbox" value="@user.public_name" /><br />
+        </div>
+        <div style="clear:both;"></div>
+    </div>
+
+    <div class="annytab-basic-space"></div>
+
+    @*Description*@
+    <div class="annytab-basic-container">
+        <div style="display:block;position:relative;margin-right:8px;">
+            <span class="annytab-form-label">@public_description_tt</span>
+            <a href="http://daringfireball.net/projects/markdown/syntax" target="_blank" class="annytab-marker-button" style="position:absolute;right:-8px;top:-4px;">
+                <img src="~/Content/images/annytab_design/common_mark.png" alt="CommonMark" /><span style="vertical-align:middle">@(" " + markdown_supported_tt)</span>
+            </a>
+            <br />
+            <textarea id="txtPublicDescription" name="txtPublicDescription" class="annytab-form-textarea" style="width:100%;" rows="20">@user.public_description</textarea>
+        </div>
+    </div>
+
+    <div class="annytab-basic-space"></div>
+    
+    @*User image*@
+    <div class="annytab-basic-container">
+        <div style="margin-right:8px;">
+            <span class="annytab-form-label">@upload_main_image_tt</span><br />
+            <input id="uploadMainImage" type="file" name="uploadMainImage" class="annytab-form-upload" accept="image/jpeg" /><br />
+            <img id="mainImage" src="@Tools.GetAdministratorMainImageUrl(user.id)" alt="@image_tt" style="max-width:256px;margin:6px 2px 0px 2px;" />
+        </div>
+    </div>
+
+    <div class="annytab-basic-space"></div>
+
+    @*Button panel*@
+    <div class="annytab-basic-container">
+        <input id="btnSave" type="submit" value="@save_tt" class="annytab-basic-button" />
+    </div>
+
+    <div class="annytab-basic-space"></div>
+}
+
+@section scripts {
+<script src="~/Scripts/to-markdown.js" type="text/javascript"></script>
+    <script type="text/javascript">
+
+        // Set the focus to the email textbox
+        $("#txtEmail").focus();
+
+        // Convert html to markdown
+        var text_area = $("#txtPublicDescription");
+        var value = text_area.text() == "" ? " " : text_area.text();
+        var markdown = toMarkdown(value);
+        text_area.text(markdown);
+    </script>
+    @Scripts.Render("/Scripts/annytab_front/annytab.user-functions.js")
+}

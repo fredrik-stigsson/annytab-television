@@ -1,0 +1,406 @@
+﻿@using System.Globalization
+@{
+    // Get form values
+    Domain domain = ViewBag.CurrentDomain;
+    Administrator broadcaster = ViewBag.User;
+    Administrator administrator = ViewBag.Administrator;
+    Channel channel = ViewBag.Channel;
+    KeyStringList tt = ViewBag.TranslatedTexts;
+    CultureInfo cultureInfo = ViewBag.CultureInfo;
+
+    // Get translated texts
+    string broadcast_tt = tt.Get("broadcast");
+    string channel_tt = tt.Get("channel");
+    string start_broadcast_tt = tt.Get("start_broadcast");
+    string end_broadcast_tt = tt.Get("end_broadcast");
+    string error_broadcast_tt = tt.Get("error_broadcast");
+    string camera_tt = tt.Get("camera");
+    string microphone_tt = tt.Get("microphone");
+    string no_choice_tt = tt.Get("no_choice");
+    string votes_tt = tt.Get("votes");
+    string rating_tt = tt.Get("rating");
+    string page_views_tt = tt.Get("page_views");
+    string number_of_viewers_tt = tt.Get("number_of_viewers");
+    string supported_browsers_tt = tt.Get("supported_browsers");
+    string followers_tt = tt.Get("followers");
+
+    // Set meta data
+    ViewBag.Title = channel.title;
+    ViewBag.MetaTitle = channel.title;
+    ViewBag.MetaDescription = channel.meta_description;
+    ViewBag.MetaKeywords = channel.meta_description;
+    ViewBag.MetaCanonical = domain.web_address + "/user/broadcast";
+    ViewBag.MetaRobots = "noindex, follow";
+
+    // Set the layout for the page
+    Layout = "/Views/shared_front/_standard_layout.cshtml";
+}
+
+@*Title*@
+<h1>@channel.title</h1>
+
+@*Menu*@
+@if (administrator.id != 0)
+{
+    @Html.Partial("/Views/user/_user_menu.cshtml")
+}
+
+@if (broadcaster != null)
+{
+    @*Error box*@
+    <div id="errorMessage" class="annytab-form-errorbox" style="display:block;">@Html.Raw("&#149; " + supported_browsers_tt)</div>
+
+    @*Statistics*@
+    <div style="margin-bottom:5px;">
+        <div class="rateit" title="@channel.rating.ToString()" data-rateit-value="@channel.rating.ToString(CultureInfo.InvariantCulture)" data-rateit-ispreset="true" data-rateit-readonly="true"></div>
+        <span style="display:none;">@channel.title</span><span>@(" | ")</span><span class="annytab-basic-text-normal">@(rating_tt + ": ")</span><span id="ratingValue" class="annytab-basic-text-normal">@(channel.rating.ToString("##,0.##", cultureInfo))</span>
+        <span>@(" | ")</span><span class="annytab-basic-text-normal">@(page_views_tt + ": " + channel.page_views.ToString())</span>
+        <span>@(" | ")</span><span class="annytab-basic-text-normal">@(followers_tt + ": ")</span><span id="followersCount" class="annytab-basic-text-normal">@(channel.followers.ToString("##,0.##", cultureInfo))</span>
+        <span>@(" | ")</span><span class="annytab-basic-text-normal">@(number_of_viewers_tt + ": ")</span><span id="numberOfViewers" class="annytab-basic-text-normal">0</span>
+    </div>
+
+    <div class="annytab-basic-line"></div>
+
+    <select id="audioSource" class="annytab-form-select" style="width:100px;"></select>
+    <select id="videoSource" class="annytab-form-select" style="width:100px;"></select>
+        <select id="videoResolution" class="annytab-form-select" style="width:100px;">
+            <option value="320:180">320x180 (16:9)</option>
+            <option value="320:240">320x240 (4:3)</option>
+            <option value="640:480">640x480 (4:3)</option>
+            <option value="640:360">640x360 (16:9)</option>
+            <option value="960:720">960x720 (4:3)</option>
+            <option value="1280:720">1280x720 (16:9)</option>
+            <option value="1920:1080">1920x1080 (16:9)</option>
+        </select>
+        <button id="btn-start-broadcast" type="button" class="annytab-form-button">@start_broadcast_tt</button>
+        <button id="btn-end-broadcast" type="button" class="annytab-form-button" disabled="disabled">@end_broadcast_tt</button><br /><br />
+
+        @*Video player*@
+        <video id="videoPlayer" style="max-width:100%;"></video>
+}
+
+@if (broadcaster == null && administrator != null)
+{
+    <div class="annytab-basic-container">
+        <a href="/user/edit">@tt.Get("translate_user_details")</a>
+    </div>
+}
+
+@section scripts {
+    <script src="/Scripts/jquery.rateit.min.js" type="text/javascript"></script>
+    <link href="/Content/annytab_css/rateit.css" rel="stylesheet" />
+    <script src="/Scripts/jquery-2.1.4.min.js"></script>
+    <script src="/Scripts/jquery.signalR-2.2.0.min.js"></script>
+    <script src="/signalr/hubs"></script>
+
+    <script type="text/javascript">
+
+        // Create references for webRTC
+        window.RTCPeerConnection = window.RTCPeerConnection || window.mozRTCPeerConnection || window.webkitRTCPeerConnection || window.msRTCPeerConnection;
+        window.RTCSessionDescription = window.RTCSessionDescription || window.mozRTCSessionDescription || window.webkitRTCSessionDescription || window.msRTCSessionDescription;
+        window.RTCIceCandidate = window.RTCIceCandidate || window.mozRTCIceCandidate || window.webkitRTCIceCandidate;
+        navigator.getUserMedia = navigator.getUserMedia || navigator.mozGetUserMedia || navigator.webkitGetUserMedia || navigator.msGetUserMedia;
+
+        // Create the configuration for offers
+        var connectionConfiguration = { 'iceServers': [{ 'url': 'stun:stun4.l.google.com:19302' }, { 'url': 'stun:stun.l.google.com:19302' }] };
+        var offerConstraints = {
+            optional: [],
+            mandatory: {
+                OfferToReceiveAudio: false,
+                OfferToReceiveVideo: false
+            }
+        };
+
+        // Get data
+        var channelId = @channel.id;
+        var audioSelect = document.querySelector('select#audioSource');
+        var videoSelect = document.querySelector('select#videoSource');
+        var resolutionSelect = document.querySelector('select#videoResolution');
+        var videoPlayer = document.getElementById('videoPlayer');
+        var numberOfViewers = $('#numberOfViewers');
+        var errorMessage = $('#errorMessage');
+        var localStream = null;
+
+        // A list with all peer connections
+        var peerConnections = {};
+
+        if (typeof MediaStreamTrack === 'undefined' || typeof MediaStreamTrack.getSources === 'undefined')
+        {
+            var option = document.createElement('option');
+            option.value = '0';
+            option.text = @Html.Raw("'" + microphone_tt + " (" + no_choice_tt + ")" + "';")
+            audioSelect.appendChild(option);
+            var option = document.createElement('option');
+            option.value = '0';
+            option.text = @Html.Raw("'" + camera_tt + " (" + no_choice_tt + ")" + "';")
+            videoSelect.appendChild(option);
+        }
+        else
+        {
+            MediaStreamTrack.getSources(gotSources);
+        }
+
+        // Get all the microphones and cameras
+        function gotSources(sourceInfos)
+        {
+            // Loop all the sources
+            for (var i = 0; i < sourceInfos.length; i++) {
+                var sourceInfo = sourceInfos[i];
+                var option = document.createElement('option');
+                option.value = sourceInfo.id;
+                if (sourceInfo.kind === 'audio') {
+                    option.text = sourceInfo.label || @Html.Raw("'" + microphone_tt + "'") + (audioSelect.length + 1);
+                    audioSelect.appendChild(option);
+                }
+                else if (sourceInfo.kind === 'video') {
+                    option.text = sourceInfo.label || @Html.Raw("'" + camera_tt + "'") + (videoSelect.length + 1);
+                    videoSelect.appendChild(option);
+                }
+                else {
+                    console.log('Some other kind of source: ', sourceInfo);
+                }
+            }
+
+            var option = document.createElement('option');
+            option.value = '0';
+            option.text = @Html.Raw("'" + microphone_tt + " (" + no_choice_tt + ")" + "';")
+            audioSelect.appendChild(option);
+            var option = document.createElement('option');
+            option.value = '0';
+            option.text = @Html.Raw("'" + camera_tt + " (" + no_choice_tt + ")" + "';")
+            videoSelect.appendChild(option);
+        }
+
+        // Add the stream to the video player
+        function startStream(stream)
+        {
+            // Save a reference to the stream
+            localStream = stream;
+
+            // Add the stream to the video player
+            videoPlayer.src = window.URL.createObjectURL(stream);
+            videoPlayer.controls = true;
+            videoPlayer.muted = true;
+            videoPlayer.play();
+
+        } // End of the startStream method
+
+        // This function handles error callbacks
+        function onError(error)
+        {
+            // Log the error
+            console.log(error);
+
+        } // End of the onError method
+
+        // SignalR hub connection
+        $(function () {
+
+            // Reference the auto-generated proxy for the hub
+            var hub = $.connection.broadcastHub;
+
+            // Request statistics every 30 seconds
+            setInterval(function () {
+                hub.server.requestStatistics(channelId);
+            }, 30000);
+
+            // Create a function to get statistics
+            hub.client.getStatistics = function (viewers) {
+                numberOfViewers.text(viewers);
+            };
+
+            // Create a function that the hub can call back to create the broadcast
+            hub.client.addStream = function () {
+
+                // Get user choices
+                var audioSource = audioSelect.value;
+                var videoSource = videoSelect.value;
+                var resolution = resolutionSelect.value.split(':');
+
+                // Set audio constraints
+                var audioConstraints = {
+                    mandatory: {
+                    },
+                    optional: [{ sourceId: audioSource }]
+                };
+
+                // Set video constraints
+                var videoConstraints = {
+                    mandatory: {
+                        maxWidth: resolution[0],
+                        maxHeight: resolution[1],
+                        minWidth: resolution[0],
+                        minHeight: resolution[1],
+                        maxFrameRate: 60
+                    },
+                    optional: [{ sourceId: videoSource }]
+                };
+
+                // Set media constraints, video and audio
+                var mediaConstraints = {
+                    audio: audioConstraints,
+                    video: videoConstraints
+                };
+
+                // Get user media
+                if(navigator.getUserMedia != null)
+                {
+                    navigator.getUserMedia(mediaConstraints, startStream, getUserMediaError);
+                }
+
+                // This function handles error callbacks for get user media
+                function getUserMediaError(error)
+                {
+                    // Log the error
+                    console.log(error);
+
+                    // Send a message to end the broadcast
+                    hub.server.endBroadcast(channelId);
+
+                    // Disable the stop stream button and enable the start stream button
+                    $('#btn-end-broadcast').disabled = true;
+                    $('#btn-start-broadcast').removeAttr("disabled");
+
+                    // Add an error message
+                    errorMessage.css("display", "block");
+                    errorMessage.text(@Html.Raw("'" + error_broadcast_tt + "'"));
+
+                } // End of the getUserMediaError method
+            };
+
+            // This function is used to establish a peer connection
+            hub.client.createOutputPeerConnection = function (viewerId) {
+
+                // Create the peer connection
+                var peerConnection = new RTCPeerConnection(connectionConfiguration);
+                peerConnection.addStream(localStream);
+                peerConnection.onicecandidate = gotIceCandidate;
+
+                // Add the peer connection to the array
+                peerConnections[viewerId] = peerConnection;
+
+                // Add an ice candidate when it is available
+                function gotIceCandidate(event)
+                {
+                    if (event.candidate != null)
+                    {
+                        hub.server.sendIceCandidate(viewerId, event.candidate);
+                    }
+                }
+
+                // Create an offer
+                peerConnection.createOffer(gotOfferDescription, onError, offerConstraints);
+
+                // The offer was created
+                function gotOfferDescription(offer)
+                {
+                    // Set the local description
+                    peerConnection.setLocalDescription(new RTCSessionDescription(offer));
+
+                    // Send the offer
+                    hub.server.sendOffer(viewerId, offer);
+                }
+            };
+
+            // Get an ice candidate
+            hub.client.getIceCandidate = function (userId, candidate) {
+
+                // Get the peer connection
+                var peerConnection = peerConnections[userId];
+
+                // Add the ice candidate
+                peerConnection.addIceCandidate(new RTCIceCandidate(candidate));
+            };
+
+            // Get an answer from the other peer
+            hub.client.getAnswer = function (viewerId, answer) {
+
+                // Get the peer connection
+                var peerConnection = peerConnections[viewerId];
+
+                // Set the remote description
+                peerConnection.setRemoteDescription(new RTCSessionDescription(answer));
+            };
+
+            // Handle the event when the broadcast ends
+            hub.client.broadcastEnded = function ()
+            {
+                // Stop the video player
+                videoPlayer.controls = false;
+                videoPlayer.pause();
+
+                // Stop the camera
+                if (localStream != null)
+                {
+                    localStream.stop();
+                }
+
+                // Close all peer connections
+                for (var key in peerConnections)
+                {
+                    // Close the peer connection
+                    peerConnections[key].close();
+
+                    // Delete the peer connection
+                    delete peerConnections[key];
+                }
+            };
+
+            // Handle the event when a peer leaves a broadcast
+            hub.client.peerLeft = function (userId) {
+
+                // Close the peer connection
+                for (var key in peerConnections)
+                {
+                    // Check if the key exists
+                    if (key == userId)
+                    {
+                        // Close the peer connection
+                        peerConnections[key].close();
+
+                        // Delete the peer connection
+                        delete peerConnections[key];
+
+                        // Break out from the loop
+                        break;
+                    }
+                }
+            };
+
+            // Start the connection
+            $.connection.hub.start().done(function () {
+
+                // Check if the user wants to start a broadcast
+                $('#btn-start-broadcast').click(function () {
+
+                    // Remove the error message
+                    errorMessage.css("display", "none");
+
+                    // Send a message to start the broadcast
+                    hub.server.startBroadcast(channelId);
+
+                    // Disable the start stream button
+                    this.disabled = true;
+                    $('#btn-end-broadcast').removeAttr("disabled");
+
+                });
+
+                // Check if the user wants to end the broadcast
+                $('#btn-end-broadcast').click(function () {
+
+                    // Remove the error message
+                    errorMessage.css("display", "none");
+
+                    // Send a message to end the broadcast
+                    hub.server.endBroadcast(channelId);
+
+                    // Disable the stop stream button
+                    this.disabled = true;
+                    $('#btn-start-broadcast').removeAttr("disabled");
+                });
+            });
+
+        }); // End of the signalR function
+</script> 
+}
+

@@ -1,0 +1,127 @@
+﻿@{
+    // Set the layout for the page
+    Layout = "/Views/shared_admin/_standard_layout.cshtml";
+    
+    // Get form data
+    Domain domain = ViewBag.CurrentDomain;
+    Ad ad = ViewBag.Ad;
+    List<Language> languages = Language.GetAll(domain.back_end_language, "id", "ASC"); ;
+    KeyStringList tt = ViewBag.TranslatedTexts;
+    string error_message = ViewBag.ErrorMessage != null ? ViewBag.ErrorMessage : "";
+    string returnUrl = ViewBag.ReturnUrl;
+    
+    // Get translated texts
+    string ad_tt = tt.Get("ad");
+    string new_tt = tt.Get("new");
+    string edit_tt = tt.Get("edit");
+    string id_tt = tt.Get("id");
+    string no_choice_tt = tt.Get("no_choice");
+    string language_tt = tt.Get("language");
+    string name_tt = tt.Get("name");
+    string ad_slot_tt = tt.Get("ad_slot");
+    string ad_code_tt = tt.Get("ad_code");
+    string url_tt = tt.Get("url");
+    string inactive_tt = tt.Get("inactive");
+    string preview_tt = tt.Get("preview");
+    string save_tt = tt.Get("save");
+    string cancel_tt = tt.Get("cancel");
+
+    // Set the title for the page
+    if (ad.id == 0)
+    {
+        ViewBag.Title = ad_tt + " - " + new_tt.ToLower();
+    }
+    else
+    {
+        ViewBag.Title = ad_tt + " - " + edit_tt.ToLower();
+    }
+}
+
+@*Title*@
+<h1>@ViewBag.Title</h1>
+
+@*Menu*@
+@Html.Partial("/Views/admin_ads/_form_menu.cshtml")
+
+@*Main form*@
+@using (Html.BeginForm("edit", "admin_ads", FormMethod.Post))
+{
+    @*Hidden data*@
+    <input name="returnUrl" type="hidden" value="@returnUrl" />
+    <div class="annytab-form-error-message" style="@(error_message != "" ? "display:block;" : "display:none;")">@Html.Raw(error_message)</div>
+    
+     @*Select language*@
+    <div class="annytab-form-input-container">
+        <div class="annytab-form-title">@(language_tt)</div>
+        <select id="selectLanguage" name="selectLanguage" class="annytab-form-select" style="max-width:100%;">
+            <option value="0" @(ad.language_id == 0 ? Html.Raw("selected='selected'") : Html.Raw(""))>@("-- " + no_choice_tt + " --")</option>
+            @foreach (Language language in languages)
+            {
+                <option value="@language.id" @(language.id == ad.language_id ? Html.Raw("selected='selected'") : Html.Raw(""))>@language.name</option>
+            }
+        </select>
+    </div>
+    
+    <div class="annytab-basic-line"></div>
+    
+    @*Name and content*@
+    <div class="annytab-form-input-container">
+        <div class="annytab-form-title">@(name_tt)</div>
+        <div><input id="txtTitle" name="txtName" type="text" class="annytab-form-textbox" style="max-width:100%;" value="@ad.name" /></div>
+        <div class="annytab-basic-space-half"></div>
+        <div class="annytab-form-title">@(ad_code_tt)</div>
+        <div class="annytab-form-html-button-panel" data-textarea="txtDescription"></div>
+        <div><textarea id="txtDescription" name="txtDescription" class="annytab-form-textarea" contenteditable="true" spellcheck="false" style="max-width:100%;" rows="10">@ad.ad_code</textarea></div>
+    </div>
+    
+    <div class="annytab-basic-line"></div>
+
+    @*Input form table*@
+    <div class="annytab-input-form-table">
+        <div class="annytab-input-form-row" style="@(ad.id != 0 ? "display:table-row;" : "display:none;")">
+            <div class="annytab-input-form-column-label">@(id_tt + ":")</div>
+            <div class="annytab-input-form-column-input"><input name="txtId" type="text" class="annytab-form-textbox" tabindex="-1" readonly="readonly" value="@ad.id" /></div>
+        </div>
+        <div class="annytab-input-form-row">
+            <div class="annytab-input-form-column-label">@(ad_slot_tt + ":")</div>
+            <div class="annytab-input-form-column-input">
+                <select name="selectAdSlot" class="annytab-form-select">
+                    <option value="1" @(ad.ad_slot == "1" ? Html.Raw("selected='selected'") : Html.Raw(""))>@(ad_slot_tt + " 1")</option>
+                    <option value="2" @(ad.ad_slot == "2" ? Html.Raw("selected='selected'") : Html.Raw(""))>@(ad_slot_tt + " 2")</option>
+                    <option value="3" @(ad.ad_slot == "3" ? Html.Raw("selected='selected'") : Html.Raw(""))>@(ad_slot_tt + " 3")</option>
+                    <option value="4" @(ad.ad_slot == "4" ? Html.Raw("selected='selected'") : Html.Raw(""))>@(ad_slot_tt + " 4")</option>
+                    <option value="5" @(ad.ad_slot == "5" ? Html.Raw("selected='selected'") : Html.Raw(""))>@(ad_slot_tt + " 5")</option>
+                    <option value="6" @(ad.ad_slot == "6" ? Html.Raw("selected='selected'") : Html.Raw(""))>@(ad_slot_tt + " 6")</option>
+                    <option value="7" @(ad.ad_slot == "7" ? Html.Raw("selected='selected'") : Html.Raw(""))>@(ad_slot_tt + " 7")</option>
+                    <option value="8" @(ad.ad_slot == "8" ? Html.Raw("selected='selected'") : Html.Raw(""))>@(ad_slot_tt + " 8")</option>
+                    <option value="9" @(ad.ad_slot == "9" ? Html.Raw("selected='selected'") : Html.Raw(""))>@(ad_slot_tt + " 9")</option>
+                    <option value="10" @(ad.ad_slot == "10" ? Html.Raw("selected='selected'") : Html.Raw(""))>@(ad_slot_tt + " 10")</option>
+                    <option value="11" @(ad.ad_slot == "11" ? Html.Raw("selected='selected'") : Html.Raw(""))>@(ad_slot_tt + " 11")</option>
+                    <option value="12" @(ad.ad_slot == "12" ? Html.Raw("selected='selected'") : Html.Raw(""))>@(ad_slot_tt + " 12")</option>
+                </select>
+            </div>
+        </div>
+        <div class="annytab-input-form-row">
+            <div class="annytab-input-form-column-label">@(inactive_tt + ":")</div>
+            <div class="annytab-input-form-column-input"><input name="cbInactive" type="checkbox" class="annytab-form-checkbox" value="true" @(ad != null && ad.inactive == true ? Html.Raw("checked='checked'") : Html.Raw("")) /></div>
+        </div>
+    </div>
+
+    <div class="annytab-basic-line"></div>
+   
+    @*Button panel*@
+    <div style="display:block;border:1px solid #cccccc;margin:20px 0px 0px 0px;border-radius:4px;">
+        <input id="btnPreviewPost" type="button" class="annytab-form-button" value="@preview_tt" />
+        <input name="btnSave" class="annytab-form-button" type="submit" value="@save_tt" />
+        <input type="button" class="annytab-form-button" value="@cancel_tt" onclick="@Html.Raw("location.href='" + returnUrl + "'")" />
+    </div>
+}
+
+@section scripts {
+    <script src="/Scripts/rangyinputs-jquery.js"></script>
+    <script src="/Scripts/annytab_admin/annytab.html-button-panel.js"></script>
+    <script type="text/javascript">
+        $("#selectLanguage").focus();
+        $(".annytab-form-html-button-panel").htmlButtonPanel({ buttonClass: "annytab-form-button" });
+    </script>
+}

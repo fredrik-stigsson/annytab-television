@@ -1,0 +1,104 @@
+﻿@using System.Globalization
+@{
+    // Set paging values
+    Int32 page = 1;
+    Int32 pageSize = 30;
+
+    // Get the page number
+    if (Request.Params["qp"] != null)
+    {
+        try
+        {
+            page = Int32.Parse(Request.Params["qp"]);
+        }
+        catch (Exception ex)
+        {
+            string exceptionMessage = ex.Message;
+            page = 1;
+        }
+    }
+
+    // Get form values
+    Domain domain = ViewBag.CurrentDomain;
+    Administrator user = ViewBag.User;
+    Channel channel = ViewBag.Channel;
+    KeyStringList tt = ViewBag.TranslatedTexts;
+    CultureInfo cultureInfo = ViewBag.CultureInfo;
+
+    // Count the number of channels
+    Int32 count = ChannelFollower.GetAdministratorCountByChannelId(channel.id, domain.front_end_language);
+
+    // Get the number of pages
+    Int32 numberOfPages = Convert.ToInt32(Math.Ceiling(((double)count / pageSize)));
+    numberOfPages = numberOfPages == 0 ? 1 : numberOfPages;
+
+    // Get all the followers for the channel
+    List<Administrator> administrators = ChannelFollower.GetAdministratorsByChannelId(channel.id, domain.front_end_language, pageSize, page, "public_name", "ASC");
+
+    // Get translated texts
+    string followers_tt = tt.Get("followers");
+    string id_tt = tt.Get("id");
+    string public_name_tt = tt.Get("public_name");
+    string email_tt = tt.Get("email");
+    string show_tt = tt.Get("show");
+
+    // Set the title
+    string title = followers_tt;
+
+    // Set meta data
+    ViewBag.Title = title;
+    ViewBag.MetaTitle = title;
+    ViewBag.MetaDescription = title;
+    ViewBag.MetaKeywords = title;
+    ViewBag.MetaCanonical = domain.web_address + "/user/followers/" + channel.id.ToString();
+    ViewBag.MetaRobots = "noindex, nofollow";
+
+    // Set paging data
+    ViewBag.CurrentPage = page;
+    ViewBag.NumberOfPages = numberOfPages;
+    ViewBag.NavigateUrl = "/user/followers/" + channel.id.ToString() + "?qp={0}";
+
+    // Set the layout for the page
+    Layout = "/Views/shared_front/_standard_layout.cshtml";
+}
+
+@*Title*@
+<h1>@ViewBag.Title</h1>
+
+@*Menu*@
+@if (user.id != 0)
+{
+    @Html.Partial("/Views/user/_user_menu.cshtml")
+}
+
+@*List of administrators*@
+<div class="annytab-list-container">
+    <div class="annytab-list-table" style="width:732px;">
+        <div class="annytab-list-row">
+            <div class="annytab-list-column-head" style="width:100px;text-align:center;border-radius:4px 0px 0px 4px;">@id_tt</div>
+            <div class="annytab-list-column-head" style="width:300px;text-align:left;">@public_name_tt</div>
+            <div class="annytab-list-column-head" style="width:200px;text-align:left;">@email_tt</div>
+            <div class="annytab-list-column-head" style="width:100px;text-align:center;border-radius:0px 4px 4px 0px;">@show_tt</div>
+        </div>
+
+        @for (int i = 0; i < administrators.Count; i++)
+        {
+            @:<div class="@(i % 2 != 0 ? "annytab-list-row-main" : "annytab-list-row-alt")">
+            @:<div class="annytab-list-column" style="width:100px;text-align:center;">@administrators[i].id.ToString()</div>
+            @:<div class="annytab-list-column" style="width:300px;text-align:left;">@administrators[i].public_name</div>
+            @:<div class="annytab-list-column" style="width:200px;text-align:left;">@administrators[i].email</div>
+            @:<div class="annytab-list-column" style="width:100px;text-align:center;"><input type="button" class="annytab-form-button" value="@show_tt" onclick="location.href='@Url.Action("user", "home", new { id = administrators[i].id })'" /></div>
+            @:</div>
+        }
+    </div>
+</div>
+
+<div class="annytab-basic-space"></div>
+
+@*Paging menu*@
+@Html.Partial("/Views/shared_front/_paging_menu.cshtml")
+
+@section scripts {
+    <script type="text/javascript">$("#txtSearch").focus();</script>
+}
+

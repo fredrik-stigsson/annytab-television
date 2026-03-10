@@ -1,0 +1,115 @@
+﻿@using System.Globalization
+@{
+    // Paging variables
+    Int32 pageSize = 5;
+    Int32 page = 1;
+
+    // Get the page number
+    if (Request.Params["qp"] != null)
+    {
+        try
+        {
+            page = Int32.Parse(Request.Params["qp"]);
+        }
+        catch (Exception ex)
+        {
+            string exceptionMessage = ex.Message;
+            page = 1;
+        }
+    }
+
+    // Get form values
+    Domain domain = ViewBag.CurrentDomain;
+    Administrator user = ViewBag.User;
+    KeyStringList tt = ViewBag.TranslatedTexts;
+    CultureInfo cultureInfo = ViewBag.CultureInfo;
+
+    // Count the number of posts
+    Int32 count = ChannelRating.GetCountByAdministratorId(user.id, domain.front_end_language);
+
+    // Get the number of pages
+    Int32 numberOfPages = Convert.ToInt32(Math.Ceiling(((double)count / pageSize)));
+    numberOfPages = numberOfPages == 0 ? 1 : numberOfPages;
+
+    // Get all the ratings by the user
+    List<ChannelRating> channelRatings = ChannelRating.GetByAdministratorId(user.id, domain.front_end_language, pageSize, page, "rating_date", "DESC");
+
+    // Get translated texts
+    string ratings_tt = tt.Get("ratings");
+    string edit_tt = tt.Get("edit");
+    string rating_tt = tt.Get("rating");
+    string delete_tt = tt.Get("delete");
+
+    // Set the title
+    string title = edit_tt + " " + ratings_tt.ToLower();
+
+    // Set meta data
+    ViewBag.Title = title;
+    ViewBag.MetaTitle = title;
+    ViewBag.MetaDescription = title;
+    ViewBag.MetaKeywords = title;
+    ViewBag.MetaCanonical = domain.web_address + "/user/edit_ratings";
+    ViewBag.MetaRobots = "noindex, nofollow";
+
+    // Set paging data
+    ViewBag.CurrentPage = page;
+    ViewBag.NumberOfPages = numberOfPages;
+    ViewBag.NavigateUrl = "/user/edit_ratings?qp={0}";
+
+    // Set the layout for the page
+    Layout = "/Views/shared_front/_standard_layout.cshtml";
+}
+
+@*Title*@
+<h1>@ViewBag.Title</h1>
+
+@*Menu*@
+@if (user.id != 0)
+{
+    @Html.Partial("/Views/user/_user_menu.cshtml")
+}
+
+@*Ratings*@
+<div class="annytab-basic-container">
+    @for (int i = 0; i < channelRatings.Count; i++)
+    {
+        @*Input form*@
+        using (Html.BeginForm("edit_rating", "user", FormMethod.Post))
+        {
+            @*Get the channel*@
+            Channel channel = Channel.GetOneById(channelRatings[i].channel_id);
+
+            @*Hidden data*@
+            <input name="hiddenChannelId" type="hidden" value="@channelRatings[i].channel_id" />
+
+            @*A rating*@
+            <div class="annytab-basic-inner-container">
+                <div style="margin:0px 0px 0px 2px;">
+                    <a href="@Url.Content("/home/channel/" + channel.page_name)"><span class="annytab-basic-text-bold">@channel.title</span></a><span>@(" | ")</span><span class="annytab-basic-text-normal">@channelRatings[i].rating_date.ToString("d", cultureInfo)</span><br />
+                </div>
+                <div style="margin:6px 0px 6px 2px;">
+                    <span class="annytab-basic-text-normal">@(rating_tt + ": ")</span>
+                    <input id="@("user_vote" + i.ToString())" name="userVote" type="range" value="@(channelRatings[i].rating.ToString(CultureInfo.InvariantCulture))" step="0.25">
+                    <div class="rateit" data-rateit-backingfld="@("#user_vote" + i.ToString())" data-rateit-resetable="false" data-rateit-ispreset="true"
+                         data-rateit-min="0" data-rateit-max="5">
+                    </div>
+                </div>
+                <div style="clear:both;margin:4px 0px 0px 0px;">
+                    <input type="submit" value="@edit_tt" class="annytab-basic-button" />
+                    <input type="button" class="annytab-basic-button" value="@delete_tt" onclick="location.href='@Url.Action("delete_rating", "user", new { id = channelRatings[i].channel_id })'">
+                </div>
+            </div>
+        }
+    }
+</div>
+
+<div class="annytab-basic-space"></div>
+
+@*Paging menu*@
+@Html.Partial("/Views/shared_front/_paging_menu.cshtml")
+
+@section scripts {
+    <script type="text/javascript">$("#txtSearch").focus();</script>
+    @Scripts.Render("/Scripts/jquery.rateit.min.js")
+    @Styles.Render("/Content/annytab_css/rateit.css")
+}

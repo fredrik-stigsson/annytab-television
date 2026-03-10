@@ -1,0 +1,187 @@
+﻿@using System.Globalization;
+@{
+    // Paging variables
+    Int32 page = 1;
+
+    // Get form values
+    Domain domain = ViewBag.CurrentDomain;
+    Administrator user = ViewBag.User;
+    KeyStringList tt = ViewBag.TranslatedTexts;
+    Dictionary<string, string> userSettings = ViewBag.UserSettings;
+    CultureInfo cultureInfo = ViewBag.CultureInfo;
+    List<Ad> adsTop = Ad.GetByAdSlot("2", domain.front_end_language, "name", "ASC");
+    List<Ad> adsBottom = Ad.GetByAdSlot("3", domain.front_end_language, "name", "ASC");
+
+    // Get the page number
+    if (Request.Params["qp"] != null)
+    {
+        try
+        {
+            page = Int32.Parse(Request.Params["qp"]);
+        }
+        catch (Exception ex)
+        {
+            string exceptionMessage = ex.Message;
+            page = 1;
+        }
+    }
+
+    // Make sure that user settings not is null
+    if (userSettings == null)
+    {
+        userSettings = new Dictionary<string, string>(3);
+        userSettings.Add("sort_field", "last_broadcast");
+        userSettings.Add("sort_order", "DESC");
+        userSettings.Add("page_size", "10");
+    }
+
+    // Count the number of posts
+    Int32 count = Channel.GetCountByAdministratorId(user.id, domain.front_end_language);
+
+    // Get the page size
+    Int32 pageSize = Int32.Parse(userSettings["page_size"]);
+
+    // Get the number of pages
+    Int32 numberOfPages = Convert.ToInt32(Math.Ceiling(((double)count / pageSize)));
+    numberOfPages = numberOfPages == 0 ? 1 : numberOfPages;
+
+    // Get channels by administrator id
+    List<Channel> posts = Channel.GetByAdministratorId(user.id, domain.front_end_language, pageSize, page, userSettings["sort_field"], userSettings["sort_order"]);
+
+    // Create the meta description
+    string meta_description = StringHtmlExtensions.StripHtml(user.public_description);
+    meta_description = StringHtmlExtensions.Truncate(meta_description, 180);
+
+    // Get translated texts
+    string title_tt = tt.Get("title");
+    string page_name_tt = tt.Get("page_name");
+    string page_views_tt = tt.Get("page_views");
+    string rating_tt = tt.Get("rating");
+    string added_tt = tt.Get("added");
+    string updated_tt = tt.Get("updated");
+    string last_broadcast_tt = tt.Get("last_broadcast");
+    string followers_tt = tt.Get("followers");
+    string ascending_tt = tt.Get("ascending");
+    string descending_tt = tt.Get("descending");
+    string sort_tt = tt.Get("sort");
+    string on_tt = tt.Get("on");
+    string by_tt = tt.Get("by");
+    string watch_tt = tt.Get("watch");
+
+    // Set meta data
+    ViewBag.Title = user.public_name;
+    ViewBag.MetaTitle = user.public_name;
+    ViewBag.MetaDescription = meta_description;
+    ViewBag.MetaKeywords = user.public_name;
+    ViewBag.MetaCanonical = domain.web_address + "/home/user/";
+    ViewBag.MetaRobots = "noindex, follow";
+
+    // Set paging data
+    ViewBag.NavigateUrl = "/home/user?qp={0}";
+    ViewBag.CurrentPage = page;
+    ViewBag.NumberOfPages = numberOfPages;
+
+    // Set the layout for the page
+    Layout = "/Views/shared_front/_standard_layout.cshtml";
+}
+
+@*User information*@
+<div class="annytab-user-container">
+    <div class="annytab-user-left">
+        <img src="@Tools.GetAdministratorMainImageUrl(user.id)" alt="@user.public_name" style="width:100%;border-radius:4px;" />
+    </div>
+    <div class="annytab-user-right">
+        <h1>@ViewBag.Title</h1>
+        <span class="annytab-basic-bread-text">@Html.Raw(user.public_description)</span>
+    </div>
+</div>
+
+<div class="annytab-basic-line"></div>
+
+@if(posts.Count > 0)
+{
+    @*Sorting*@
+    <div class="annytab-basic-container">
+        @using (Html.BeginForm("sort_user", "home", FormMethod.Post))
+        {
+            <input name="hiddenUserId" type="hidden" value="@user.id" />
+            <select name="selectSortField" class="annytab-form-select" style="width:100px;">
+                <option value="id" @(userSettings["sort_field"] == "id" ? Html.Raw("selected='selected'") : Html.Raw(""))>@(sort_tt + " " + on_tt.ToLower())</option>
+                <option value="title" @(userSettings["sort_field"] == "title" ? Html.Raw("selected='selected'") : Html.Raw(""))>@title_tt</option>
+                <option value="page_name" @(userSettings["sort_field"] == "page_name" ? Html.Raw("selected='selected'") : Html.Raw(""))>@page_name_tt</option>
+                <option value="page_views" @(userSettings["sort_field"] == "page_views" ? Html.Raw("selected='selected'") : Html.Raw(""))>@page_views_tt</option>
+                <option value="rating" @(userSettings["sort_field"] == "rating" ? Html.Raw("selected='selected'") : Html.Raw(""))>@rating_tt</option>
+                <option value="date_added" @(userSettings["sort_field"] == "date_added" ? Html.Raw("selected='selected'") : Html.Raw(""))>@added_tt</option>
+                <option value="date_updated" @(userSettings["sort_field"] == "date_updated" ? Html.Raw("selected='selected'") : Html.Raw(""))>@updated_tt</option>
+                <option value="last_broadcast" @(userSettings["sort_field"] == "last_broadcast" ? Html.Raw("selected='selected'") : Html.Raw(""))>@last_broadcast_tt</option>
+                <option value="followers" @(userSettings["sort_field"] == "followers" ? Html.Raw("selected='selected'") : Html.Raw(""))>@followers_tt</option>
+            </select>
+            <select name="selectSortOrder" class="annytab-form-select" style="width:80px;">
+                <option value="ASC" @(userSettings["sort_order"] == "ASC" ? Html.Raw("selected='selected'") : Html.Raw(""))>@ascending_tt</option>
+                <option value="DESC" @(userSettings["sort_order"] == "DESC" ? Html.Raw("selected='selected'") : Html.Raw(""))>@descending_tt</option>
+            </select>
+            <select name="selectPageSize" class="annytab-form-select" style="width:50px;">
+                <option value="10" @(userSettings["page_size"] == "10" ? Html.Raw("selected='selected'") : Html.Raw(""))>10</option>
+                <option value="20" @(userSettings["page_size"] == "20" ? Html.Raw("selected='selected'") : Html.Raw(""))>20</option>
+                <option value="40" @(userSettings["page_size"] == "40" ? Html.Raw("selected='selected'") : Html.Raw(""))>40</option>
+                <option value="80" @(userSettings["page_size"] == "80" ? Html.Raw("selected='selected'") : Html.Raw(""))>80</option>
+            </select>
+            <input type="submit" value="@sort_tt" class="annytab-form-button" />
+        }
+    </div>
+
+    <div class="annytab-basic-space"></div>
+
+    @*Top ads*@
+    foreach (Ad ad in adsTop)
+    {
+        <div class="annytab-ad-slot-container">@Html.Raw(ad.ad_code)</div>
+    }
+
+    @*Loop all channels*@
+    for (int i = 0; i < posts.Count; i++)
+    {
+        @*Get form data*@
+        string title = posts[i].title;
+        string url = "/home/channel/" + posts[i].page_name;
+        string description = posts[i].main_content.TruncateHtml(500, " ...");
+
+        string user_information = "<div><span class='annytab-basic-text-normal'>" + by_tt + ": " + "</span><a href='/home/user/" + user.id + "' class='annytab-basic-text-normal' >"
+            + user.public_name + "</a>" + "<span> | </span><span class='annytab-basic-text-normal'>" + added_tt + ": "
+            + posts[i].date_added.ToString("d MMMM yyyy", cultureInfo) + "</span><span> | </span><span class='annytab-basic-text-normal'>"
+            + last_broadcast_tt + ": " + posts[i].last_broadcast.ToString("d MMMM yyyy", cultureInfo) + "</span></div>";
+
+        user_information += "<div style='margin:6px 0px 6px 0px;'><div class='rateit' title='" + posts[i].rating.ToString()
+            + "' data-rateit-value='" + posts[i].rating.ToString(CultureInfo.InvariantCulture)
+            + "' data-rateit-ispreset='true' data-rateit-readonly='true'></div><span> | </span><span class='annytab-basic-text-normal'>" + rating_tt + ": "
+            + posts[i].rating.ToString("##,0.##", cultureInfo)
+            + "</span><span> | </span><span class='annytab-basic-text-normal'>" + page_views_tt + ": " + posts[i].page_views.ToString() + "</span>"
+            + "<span> | </span><span class='annytab-basic-text-normal'>" + followers_tt + ": " + posts[i].followers.ToString() + "</span></div>";
+
+            @*The item post*@
+            <div class="annytab-view-container">
+                <a href="@url" class="annytab-view-title">@title</a><br />
+                <div style="margin:6px 0px 0px 0px;">@Html.Raw(user_information)</div>
+                <div class="annytab-basic-line"></div>
+                <div style="margin-bottom:32px;">@Html.Raw(description)</div>
+                <div style="position:absolute;z-index:1;bottom:0px;right:0px;padding:10px;background-color:#d9d9d9;"><a href="@url">@watch_tt</a></div>
+            </div>
+    }
+
+    <div class="annytab-basic-space"></div>
+
+    @*Bottom ads*@
+    foreach (Ad ad in adsBottom)
+    {
+        <div class="annytab-ad-slot-container">@Html.Raw(ad.ad_code)</div>
+    }
+
+    @*Paging menu*@
+    @Html.Partial("/Views/shared_front/_paging_menu.cshtml")
+}
+
+@section scripts {
+    <script type="text/javascript">$("#txtSearch").focus();</script>
+    @Scripts.Render("/Scripts/jquery.rateit.min.js")
+    @Styles.Render("/Content/annytab_css/rateit.css")
+}

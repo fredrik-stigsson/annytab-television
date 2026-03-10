@@ -1,0 +1,80 @@
+﻿@{
+    // Get form values
+    Domain domain = ViewBag.CurrentDomain;
+    KeyStringList tt = ViewBag.TranslatedTexts;
+    Channel channel = ViewBag.Channel;
+    List<Ad> adsTop = Ad.GetByAdSlot("2", domain.front_end_language, "name", "ASC");
+    List<Ad> adsBottom = Ad.GetByAdSlot("3", domain.front_end_language, "name", "ASC");
+    string error_message = ViewBag.ErrorMessage != null ? ViewBag.ErrorMessage : "";
+
+    // Get translated texts
+    string protected_channel_tt = tt.Get("protected_channel");
+    string password_tt = tt.Get("password");
+    string watch_tt = tt.Get("watch");
+
+    // Set meta data
+    ViewBag.Title = channel.title;
+    ViewBag.MetaTitle = channel.title;
+    ViewBag.MetaDescription = channel.meta_description;
+    ViewBag.MetaKeywords = channel.meta_keywords;
+    ViewBag.MetaCanonical = domain.web_address + "/home/channel/" + channel.page_name;
+    ViewBag.MetaRobots = channel.meta_robots;
+
+    // Set the layout for the page
+    Layout = "/Views/shared_front/_standard_layout.cshtml";
+}
+
+@*Title*@
+<h1>@ViewBag.Title</h1>
+
+@*Top ads*@
+@foreach (Ad ad in adsTop)
+{
+    <div class="annytab-ad-slot-container">@Html.Raw(ad.ad_code)</div>
+}
+
+@*Password form*@
+@using (Html.BeginForm("protected_channel", "home", FormMethod.Post))
+{
+    @*Hidden data*@
+    <input name="hiddenChannelName" type="hidden" value="@channel.page_name" />
+
+    @*Error box*@
+    <div class="annytab-form-errorbox" style="@(error_message != "" ? "display:block;" : "display:none;")">@Html.Raw(error_message)</div>
+
+    @*Form heading*@
+    <div class="annytab-basic-container">
+        <span class="annytab-form-heading">@protected_channel_tt</span>
+    </div>
+
+    <div class="annytab-basic-space"></div>
+
+    @*Login form*@
+    <div class="annytab-basic-container">
+        <div style="clear:both;">
+            <span class="annytab-form-label">@password_tt</span><br />
+            <input id="txtPassword" name="txtPassword" type="password" class="annytab-form-textbox" value="" /><br />
+        </div>
+        <div style="clear:both;margin:4px 0px 0px 0px;">
+            <input id="btnWatch" type="submit" value="@watch_tt" class="annytab-basic-button" />
+        </div>
+    </div>
+}
+
+<div class="annytab-basic-space"></div>
+
+@*Main content*@
+<div class="annytab-basic-bread-text">@Html.Raw(channel.main_content)</div>
+
+@*Bottom ads*@
+@foreach (Ad ad in adsBottom)
+{
+    <div class="annytab-ad-slot-container">@Html.Raw(ad.ad_code)</div>
+}
+
+<div class="annytab-basic-space"></div>
+
+@section scripts {
+    <script type="text/javascript">$("#txtPassword").focus();</script>
+}
+

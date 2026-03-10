@@ -1,0 +1,75 @@
+﻿@{
+    // Set the layout for the page
+    Layout = "/Views/shared_admin/_standard_layout.cshtml";
+
+    // Get form values
+    Channel channel = ViewBag.Channel;
+    KeyStringList tt = ViewBag.TranslatedTexts;
+    string mainImageUrl = ViewBag.MainImageUrl;
+    string returnUrl = ViewBag.ReturnUrl;
+
+    // Get translated texts
+    string channel_tt = tt.Get("channel");
+    string images_tt = tt.Get("images");
+    string image_tt = tt.Get("image");
+    string id_tt = tt.Get("id");
+    string title_tt = tt.Get("title");
+    string page_name_tt = tt.Get("page_name");
+    string main_image_tt = tt.Get("main_image");
+    string save_tt = tt.Get("save");
+    string cancel_tt = tt.Get("cancel");
+
+    // Set the title
+    ViewBag.Title = channel_tt + " - " + images_tt.ToLower();
+}
+
+@*Title*@
+<h1>@ViewBag.Title</h1>
+
+@*Menu*@
+@Html.Partial("~/Views/admin_channels/_form_menu.cshtml")
+
+@*Main form*@
+@using (Html.BeginForm("images", "admin_channels", FormMethod.Post, new { enctype = "multipart/form-data" }))
+{
+    @*Hidden data*@
+    <input name="returnUrl" type="hidden" value="@returnUrl" />
+
+    @*Input form table*@
+    <div class="annytab-input-form-table">
+        <div class="annytab-input-form-row">
+            <div class="annytab-input-form-column-label">@(id_tt + ":")</div>
+            <div class="annytab-input-form-column-input"><input name="txtId" type="text" class="annytab-form-textbox" tabindex="-1" readonly="readonly" value="@channel.id" /></div>
+        </div>
+        <div class="annytab-input-form-row">
+            <div class="annytab-input-form-column-label">@(title_tt + ":")</div>
+            <div class="annytab-input-form-column-input"><input name="txtTitle" type="text" class="annytab-form-textbox" tabindex="-1" readonly="readonly" value="@channel.title" /></div>
+        </div>
+        <div class="annytab-input-form-row">
+            <div class="annytab-input-form-column-label">@(page_name_tt + ":")</div>
+            <div class="annytab-input-form-column-input"><input name="txtPage_name" type="text" class="annytab-form-textbox" tabindex=" -1" readonly="readonly" value="@channel.page_name" /></div>
+        </div>
+        <div class="annytab-input-form-row">
+            <div class="annytab-input-form-column-label">@(main_image_tt + ", max 1 mb, jpg|jpeg (16:9):")</div>
+            <div class="annytab-input-form-column-input"><input id="uploadMainImage" type="file" name="uploadMainImage" class="annytab-form-upload" accept="image/jpeg" /></div>
+        </div>
+    </div>
+
+    @*Image*@
+    <div style="display:block;margin:20px 0px 0px 0px;padding:2px;">
+        <img id="mainImage" src="@Url.Content(mainImageUrl)" alt="@image_tt" style="max-width:100%;margin:0px;" /><br />
+    </div>
+
+    @*Button panel*@
+    <div style="display:block;border:1px solid #cccccc;margin:20px 0px 0px 0px;border-radius:4px;">
+        <input id="btnSave" type="submit" class="annytab-form-button" value="@save_tt" />
+        <input type="button" class="annytab-form-button" value="@cancel_tt" onclick="@Html.Raw("location.href='" + returnUrl + "'")" />
+    </div>
+}
+
+@section scripts {
+    <script type="text/javascript">
+        $("#uploadMainImage").focus();
+    </script>
+}
+

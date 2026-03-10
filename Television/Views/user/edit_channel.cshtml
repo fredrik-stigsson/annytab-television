@@ -1,0 +1,155 @@
+﻿@{
+    // Get form values
+    Domain domain = ViewBag.CurrentDomain;
+    Administrator broadcaster = ViewBag.User;
+    Administrator administrator = ViewBag.Administrator;
+    Channel channel = ViewBag.Channel;
+    KeyStringList tt = ViewBag.TranslatedTexts;
+    string error_message = ViewBag.ErrorMessage != null ? ViewBag.ErrorMessage : "";
+
+    // Make sure that ViewBag.User not is null
+    if(broadcaster == null)
+    {
+        ViewBag.User = administrator;
+    }
+
+    // Get translated texts
+    string channel_tt = tt.Get("channel");
+    string new_tt = tt.Get("new");
+    string edit_tt = tt.Get("edit");
+    string title_tt = tt.Get("title");
+    string description_tt = tt.Get("description");
+    string markdown_supported_tt = tt.Get("markdown_supported");
+    string meta_description_tt = tt.Get("meta_description");
+    string keywords_tt = tt.Get("keywords");
+    string page_name_tt = tt.Get("page_name");
+    string password_tt = tt.Get("password");
+    string upload_video_image_tt = tt.Get("upload_video_image");
+    string save_tt = tt.Get("save");
+
+    // Set the title for the page
+    if (channel.id == 0)
+    {
+        ViewBag.Title = new_tt + " " + channel_tt.ToLower();
+    }
+    else
+    {
+        ViewBag.Title = edit_tt + " " + channel_tt.ToLower();
+    }
+
+    // Set meta data
+    ViewBag.MetaTitle = ViewBag.Title;
+    ViewBag.MetaDescription = ViewBag.Title;
+    ViewBag.MetaKeywords = ViewBag.Title;
+    ViewBag.MetaCanonical = domain.web_address + "/user/edit_channel";
+    ViewBag.MetaRobots = "noindex, follow";
+
+    // Set the layout for the page
+    Layout = "/Views/shared_front/_standard_layout.cshtml";
+}
+
+@*Title*@
+<h1>@ViewBag.Title</h1>
+
+@*Menu*@
+@if (administrator.id != 0)
+{
+    @Html.Partial("/Views/user/_user_menu.cshtml")
+}
+
+@if (broadcaster != null)
+{
+    @*Edit form*@
+    using (Html.BeginForm("edit_channel", "user", FormMethod.Post, new { enctype = "multipart/form-data" }))
+    {
+        @*Error box*@
+        <div class="annytab-form-errorbox" style="@(error_message != "" ? "display:block;" : "display:none;")">@Html.Raw(error_message)</div>
+
+        @*Hidden data*@
+        <input name="txtId" type="hidden" tabindex="-1" readonly="readonly" value="@channel.id" />
+
+        @*Title*@
+        <div class="annytab-basic-container">
+            <div style="display:block;margin-right:8px;">
+                <span class="annytab-form-label">@title_tt</span><br />
+                <input id="txtTitle" name="txtTitle" class="annytab-form-textbox" style="width:100%;" value="@channel.title" />
+            </div>
+        </div>
+
+        <div class="annytab-basic-space"></div>
+
+        @*Description*@
+        <div class="annytab-basic-container">
+            <div style="display:block;position:relative;margin-right:8px;">
+                <span class="annytab-form-label">@description_tt</span>
+                <a href="http://daringfireball.net/projects/markdown/syntax" target="_blank" class="annytab-marker-button" style="position:absolute;right:-8px;top:-4px;">
+                <img src="~/Content/images/annytab_design/common_mark.png" alt="CommonMark" /><span style="vertical-align:middle">@(" " + markdown_supported_tt)</span></a>
+                <br />
+                <textarea id="txtMainContent" name="txtMainContent" class="annytab-form-textarea" style="width:100%;height:400px;">@channel.main_content</textarea>
+            </div>
+        </div>
+
+        <div class="annytab-basic-space"></div>
+
+        @*Other data*@
+        <div class="annytab-basic-container">
+            <div style="display:block;margin-right:8px;">
+                <span class="annytab-form-label">@keywords_tt</span><br />
+                <input name="txtMetaKeywords" type="text" class="annytab-form-textbox" style="width:100%;" value="@channel.meta_keywords" /><br />
+            </div>
+            <div style="display:block;margin-right:8px;">
+                <span class="annytab-form-label">@page_name_tt</span><br />
+                <input name="txtPagename" type="text" class="annytab-form-textbox" style="width:100%;" value="@channel.page_name" /><br />
+            </div>
+            <div style="display:block;margin-right:8px;">
+                <span class="annytab-form-label">@password_tt</span><br />
+                <input name="txtPassword" type="text" class="annytab-form-textbox" style="width:100%;" value="@channel.password" /><br />
+            </div>
+        </div>
+
+        <div class="annytab-basic-space"></div>
+
+        @*Offline image*@
+        <div class="annytab-basic-container">
+            <div style="display:block;margin-right:3px;">
+                <span class="annytab-form-label">@upload_video_image_tt</span><br />
+                <input id="uploadMainImage" type="file" name="uploadMainImage" class="annytab-form-upload" accept="image/jpeg" /><br />
+                <img id="mainImage" src="@Tools.GetChannelMainImageUrl(channel.id)" alt="@channel_tt" style="max-width:100%;margin:6px 2px 0px 2px;" />
+            </div>
+        </div>
+
+        <div class="annytab-basic-space"></div>
+
+        @*Button panel*@
+        <div class="annytab-basic-container">
+            <input id="btnSave" type="submit" value="@save_tt" class="annytab-basic-button" />
+        </div>
+
+        <div class="annytab-basic-space"></div>
+    }
+}
+
+@if (broadcaster == null && administrator != null)
+{
+    <div class="annytab-basic-container">
+        <a href="/user/edit">@tt.Get("translate_user_details")</a>
+    </div>
+}
+
+@section scripts {
+    <script src="~/Scripts/to-markdown.js" type="text/javascript"></script>
+    <script type="text/javascript">
+
+        // Set the focus to the title input
+        $("#txtTitle").focus();
+
+        // Convert html to markdown
+        var text_area = $("#txtMainContent");
+        var value = text_area.text() == "" ? " " : text_area.text();
+        var markdown = toMarkdown(value);
+        text_area.text(markdown);
+
+    </script>
+    @Scripts.Render("/Scripts/annytab_front/annytab.user-functions.js")
+}
+
